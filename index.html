@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📟 Webcode</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap');
+        
+        :root {
+            --bg: #0a0a0a;
+        }
+        
+        body {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        .editor {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 15px;
+            line-height: 1.6;
+            tab-size: 4;
+        }
+        
+        .overlay {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 15px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-break: break-all;
+            pointer-events: none;
+        }
+        
+        .line-number {
+            color: #555;
+            user-select: none;
+            text-align: right;
+            padding-right: 16px;
+        }
+        
+        .token.comment { color: #6b7280; }
+        .token.tag { color: #60a5fa; }
+        .token.attr-name { color: #93c5fd; }
+        .token.attr-value { color: #86efac; }
+        .token.punctuation { color: #a5b4fc; }
+        .token.keyword { color: #f472b6; }
+        .token.operator { color: #f472b6; }
+    </style>
+</head>
+<body class="bg-neutral-950 text-neutral-200 h-screen overflow-hidden">
+    <div class="flex h-screen flex-col">
+        <!-- Header -->
+        <div class="bg-neutral-900 border-b border-neutral-800 px-6 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-7 h-7 bg-violet-600 rounded flex items-center justify-center text-white font-bold text-sm">S</div>
+                <div>
+                    <h1 class="font-semibold text-lg tracking-tight">Webcode</h1>
+                    <p class="text-neutral-500 text-xs">HTML Editor</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-2">
+                <button onclick="formatCode()" 
+                        class="flex items-center gap-2 bg-neutral-800 hover:bg-neutral-700 px-4 py-2 rounded-lg text-sm transition-colors">
+                    <i class="fas fa-magic"></i>
+                    <span>Format</span>
+                </button>
+                
+                <button onclick="copyCode()" 
+                        class="flex items-center gap-2 bg-neutral-800 hover:bg-neutral-700 px-4 py-2 rounded-lg text-sm transition-colors">
+                    <i class="fas fa-copy"></i>
+                    <span>Copy</span>
+                </button>
+                
+                <button onclick="togglePreview()" 
+                        id="previewBtn"
+                        class="flex items-center gap-2 bg-neutral-800 hover:bg-neutral-700 px-4 py-2 rounded-lg text-sm transition-colors">
+                    <i class="fas fa-eye"></i>
+                    <span>Preview</span>
+                </button>
+            </div>
+        </div>
+        
+        <div class="flex flex-1 overflow-hidden">
+            <!-- Editor -->
+            <div class="flex-1 flex flex-col border-r border-neutral-800" style="width: 55%;">
+                <div class="bg-neutral-900 px-4 py-2 border-b border-neutral-800 flex items-center justify-between text-xs text-neutral-400">
+                    <div class="flex items-center gap-6">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-emerald-400">●</span>
+                            <span>index.html</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-4 text-[10px]">
+                        <div>HTML</div>
+                        <div class="text-amber-400">Live Sync</div>
+                    </div>
+                </div>
+                
+                <!-- Editor Container -->
+                <div class="flex-1 relative bg-neutral-950 overflow-hidden" id="editor-container">
+                    <!-- Line Numbers -->
+                    <div id="line-numbers" 
+                         class="absolute left-0 top-0 bottom-0 w-12 bg-neutral-900 border-r border-neutral-800 text-right py-4 text-sm text-neutral-500 select-none overflow-hidden"></div>
+                    
+                    <!-- Highlight Overlay -->
+                    <pre id="highlight-overlay" 
+                         class="overlay absolute top-0 left-14 right-0 bottom-0 py-4 pr-8 overflow-auto text-neutral-300 pointer-events-none whitespace-pre-wrap break-words"></pre>
+                    
+                    <!-- Actual Textarea -->
+                    <textarea id="code-editor" 
+                              class="editor absolute top-0 left-14 right-0 bottom-0 py-4 pr-8 bg-transparent text-transparent caret-white resize-none outline-none overflow-auto z-10"
+                              spellcheck="false"
+                              oninput="handleInput()"></textarea>
+                </div>
+            </div>
+            
+            <!-- Preview -->
+            <div class="flex-1 flex flex-col" id="preview-panel">
+                <div class="bg-neutral-900 px-4 py-2 border-b border-neutral-800 flex items-center justify-between text-xs text-neutral-400">
+                    <div>Live Preview</div>
+                    <button onclick="refreshPreview()" 
+                            class="text-neutral-400 hover:text-white transition-colors">
+                        <i class="fas fa-sync"></i>
+                    </button>
+                </div>
+                <iframe id="preview-frame" 
+                        class="flex-1 w-full bg-white"
+                        sandbox="allow-scripts allow-same-origin"></iframe>
+            </div>
+        </div>
+        
+        <!-- Status Bar -->
+        <div class="bg-neutral-900 border-t border-neutral-800 h-9 flex items-center px-4 text-xs text-neutral-400">
+            <div class="flex-1 flex items-center gap-6">
+                <div>Ln <span id="cursor-line">1</span>, Col <span id="cursor-col">1</span></div>
+                <div>HTML</div>
+                <div id="char-count">0 characters</div>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="flex items-center gap-1">
+                    <div class="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></div>
+                    <span class="text-emerald-400 text-xs">Auto-saving</span>
+                </div>
+                <div>Made with ❤️ for developers</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const editor = document.getElementById('code-editor');
+        const overlay = document.getElementById('highlight-overlay');
+        const lineNumbers = document.getElementById('line-numbers');
+        const previewFrame = document.getElementById('preview-frame');
+        let timeout;
+        
+        // Default starter code
+        const starterHTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Demo Page</title>
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            background: linear-gradient(135deg, #1e2937, #334155);
+            color: white;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="text-center">
+        <h1 class="text-6xl font-bold mb-4">Hello from ShadowCode</h1>
+        <p class="text-xl text-neutral-300">Dark. Fast. Beautiful.</p>
+        <div class="mt-8 flex justify-center gap-4">
+            <button onclick="alert('Nice!')" 
+                    class="px-6 py-3 bg-white text-neutral-900 rounded-2xl font-medium hover:bg-neutral-100 transition">
+                Try me
+            </button>
+        </div>
+    </div>
+</body>
+</html>`;
+        
+        // Initialize
+        function init() {
+            editor.value = starterHTML;
+            updateLineNumbers();
+            updateHighlight();
+            updatePreview();
+            
+            // Sync scroll
+            editor.addEventListener('scroll', () => {
+                overlay.scrollTop = editor.scrollTop;
+                overlay.scrollLeft = editor.scrollLeft;
+            });
+            
+            // Cursor position
+            editor.addEventListener('input', () => {
+                updateCursorPosition();
+            });
+            
+            editor.addEventListener('keyup', () => {
+                updateCursorPosition();
+            });
+            
+            editor.addEventListener('click', () => {
+                updateCursorPosition();
+            });
+        }
+        
+        function updateLineNumbers() {
+            const lines = editor.value.split('\n').length;
+            let numbers = '';
+            for (let i = 1; i <= lines; i++) {
+                numbers += `<div class="h-[24px] px-3">${i}</div>`;
+            }
+            lineNumbers.innerHTML = numbers;
+        }
+        
+        function escapeHtml(text) {
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;");
+        }
+        
+        function highlightCode(code) {
+            // Simple but effective HTML syntax highlighter
+            let highlighted = escapeHtml(code);
+            
+            // Comments
+            highlighted = highlighted.replace(/(&lt;!--[\s\S]*?--&gt;)/g, 
+                '<span class="token comment">$1</span>');
+            
+            // Tags
+            highlighted = highlighted.replace(/(&lt;\/?)([a-zA-Z][a-zA-Z0-9]*)/g, 
+                '$1<span class="token tag">$2</span>');
+            
+            // Attributes
+            highlighted = highlighted.replace(/([a-zA-Z-]+)(=)(&quot;[^&quot;]*&quot;)/g, 
+                '<span class="token attr-name">$1</span>$2<span class="token attr-value">$3</span>');
+            
+            // Doctype
+            highlighted = highlighted.replace(/(&lt;!DOCTYPE[^&gt;]*&gt;)/g, 
+                '<span class="token tag">$1</span>');
+            
+            return highlighted;
+        }
+        
+        function updateHighlight() {
+            overlay.innerHTML = highlightCode(editor.value) + '<br>';
+        }
+        
+        function handleInput() {
+            updateLineNumbers();
+            updateHighlight();
+            
+            // Debounce preview update
+            clearTimeout(timeout);
+            timeout = setTimeout(() => {
+                updatePreview();
+            }, 400);
+            
+            updateCharCount();
+        }
+        
+        function updatePreview() {
+            const doc = previewFrame.contentDocument || previewFrame.contentWindow.document;
+            doc.open();
+            doc.write(editor.value);
+            doc.close();
+        }
+        
+        function updateCursorPosition() {
+            const lines = editor.value.substr(0, editor.selectionStart).split('\n');
+            const line = lines.length;
+            const col = lines[lines.length - 1].length + 1;
+            
+            document.getElementById('cursor-line').textContent = line;
+            document.getElementById('cursor-col').textContent = col;
+        }
+        
+        function updateCharCount() {
+            const count = editor.value.length;
+            document.getElementById('char-count').textContent = `${count} characters`;
+        }
+        
+        function formatCode() {
+            try {
+                let code = editor.value;
+                
+                // Basic formatting
+                code = code.replace(/&gt;/g, '>\n').replace(/&lt;/g, '\n<');
+                code = code.replace(/\s+/g, ' ');
+                
+                // Better indentation (simple version)
+                let formatted = '';
+                let indent = 0;
+                const lines = editor.value.split('\n');
+                
+                for (let line of lines) {
+                    const trimmed = line.trim();
+                    if (trimmed.startsWith('</')) indent--;
+                    
+                    formatted += '    '.repeat(Math.max(0, indent)) + trimmed + '\n';
+                    
+                    if (trimmed.startsWith('<') && !trimmed.startsWith('</') && !trimmed.endsWith('/>')) {
+                        indent++;
+                    }
+                }
+                
+                editor.value = formatted.trim();
+                updateLineNumbers();
+                updateHighlight();
+                updatePreview();
+            } catch(e) {
+                alert("Formatting error. Your code is probably too complex for the simple formatter.");
+            }
+        }
+        
+        function copyCode() {
+            navigator.clipboard.writeText(editor.value).then(() => {
+                const orig = event.currentTarget.innerHTML;
+                event.currentTarget.innerHTML = `<i class="fas fa-check"></i> Copied!`;
+                setTimeout(() => {
+                    event.currentTarget.innerHTML = orig;
+                }, 2000);
+            });
+        }
+        
+        function refreshPreview() {
+            updatePreview();
+        }
+        
+        function togglePreview() {
+            const previewPanel = document.getElementById('preview-panel');
+            if (previewPanel.style.display === 'none') {
+                previewPanel.style.display = 'flex';
+                document.getElementById('previewBtn').classList.add('bg-violet-600', 'text-white');
+            } else {
+                previewPanel.style.display = 'none';
+                document.getElementById('previewBtn').classList.remove('bg-violet-600', 'text-white');
+            }
+        }
+        
+        // Keyboard shortcuts
+        document.addEventListener('keydown', function(e) {
+            if (e.ctrlKey && e.key === 's') {
+                e.preventDefault();
+                alert("✅ Saved! (Demo - everything is in-memory)");
+            }
+            
+            if (e.ctrlKey && e.key === 'Enter') {
+                updatePreview();
+            }
+        });
+        
+        // Tailwind script
+        function initTailwind() {
+            // Already included via CDN
+        }
+        
+        // Start the app
+        window.onload = function() {
+            init();
+        };
+    </script>
+</body>
+</html>
